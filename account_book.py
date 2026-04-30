@@ -3,6 +3,65 @@ import os
 
 DATA_FILE = "data.json"
 
+COLUMN_WIDTHS = {
+    "序号": 6,
+    "姓名": 10,
+    "金额": 12,
+    "事由": 24,
+    "日期": 16
+}
+
+
+def get_text_width(text):
+    width = 0
+    for char in text:
+        if '\u4e00' <= char <= '\u9fff' or char in '，。、；：""''（）【】《》——……':
+            width += 2
+        else:
+            width += 1
+    return width
+
+
+def truncate_text(text, max_width):
+    if get_text_width(text) <= max_width:
+        return [text]
+    
+    lines = []
+    current_line = ""
+    current_width = 0
+    
+    for char in text:
+        char_width = 2 if ('\u4e00' <= char <= '\u9fff' or char in '，。、；：""''（）【】《》——……') else 1
+        
+        if current_width + char_width > max_width:
+            lines.append(current_line)
+            current_line = char
+            current_width = char_width
+        else:
+            current_line += char
+            current_width += char_width
+    
+    if current_line:
+        lines.append(current_line)
+    
+    return lines
+
+
+def pad_to_width(text, width, align='left'):
+    text_width = get_text_width(text)
+    padding = width - text_width
+    if padding <= 0:
+        return text
+    
+    if align == 'center':
+        left_pad = padding // 2
+        right_pad = padding - left_pad
+        return ' ' * left_pad + text + ' ' * right_pad
+    elif align == 'right':
+        return ' ' * padding + text
+    else:
+        return text + ' ' * padding
+
 
 class AccountBook:
     def __init__(self):
@@ -46,12 +105,44 @@ class AccountBook:
             print("暂无记录")
             return
 
-        print("-" * 65)
-        print(f"{'序号':<6}{'姓名':<12}{'金额':<15}{'事由':<20}{'日期':<12}")
-        print("-" * 65)
+        total_width = sum(COLUMN_WIDTHS.values())
+        print("-" * total_width)
+        
+        header = (
+            pad_to_width("序号", COLUMN_WIDTHS["序号"], "center") +
+            pad_to_width("姓名", COLUMN_WIDTHS["姓名"], "center") +
+            pad_to_width("金额", COLUMN_WIDTHS["金额"], "center") +
+            pad_to_width("事由", COLUMN_WIDTHS["事由"], "center") +
+            pad_to_width("日期", COLUMN_WIDTHS["日期"], "center")
+        )
+        print(header)
+        print("-" * total_width)
+        
         for idx, record in enumerate(records, 1):
-            print(f"{idx:<6}{record['姓名']:<12}{record['金额']:<15}{record['事由']:<20}{record['日期']:<12}")
-        print("-" * 65)
+            name_lines = truncate_text(record["姓名"], COLUMN_WIDTHS["姓名"])
+            amount_lines = truncate_text(record["金额"], COLUMN_WIDTHS["金额"])
+            reason_lines = truncate_text(record["事由"], COLUMN_WIDTHS["事由"])
+            date_lines = truncate_text(record["日期"], COLUMN_WIDTHS["日期"])
+            
+            max_lines = max(len(name_lines), len(amount_lines), len(reason_lines), len(date_lines))
+            
+            for line in range(max_lines):
+                idx_str = str(idx) if line == 0 else ""
+                name_str = name_lines[line] if line < len(name_lines) else ""
+                amount_str = amount_lines[line] if line < len(amount_lines) else ""
+                reason_str = reason_lines[line] if line < len(reason_lines) else ""
+                date_str = date_lines[line] if line < len(date_lines) else ""
+                
+                row = (
+                    pad_to_width(idx_str, COLUMN_WIDTHS["序号"], "center") +
+                    pad_to_width(name_str, COLUMN_WIDTHS["姓名"], "left") +
+                    pad_to_width(amount_str, COLUMN_WIDTHS["金额"], "left") +
+                    pad_to_width(reason_str, COLUMN_WIDTHS["事由"], "left") +
+                    pad_to_width(date_str, COLUMN_WIDTHS["日期"], "left")
+                )
+                print(row)
+        
+        print("-" * total_width)
 
 
 def display_menu():
